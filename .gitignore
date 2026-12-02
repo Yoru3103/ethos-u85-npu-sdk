@@ -1,3 +1,12 @@
+# 编译中间文件与固件
+*.o
+*.a
+*.so
+*.elf
+*.bin
+*.hex
+*.map
+build/
 
 # IDE或编辑器相关
 .vscode/
