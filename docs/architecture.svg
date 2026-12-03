@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 620" width="960" height="620" role="img" aria-labelledby="title desc">
+  <title id="title">Ethos-U85-512 NPU SDK 分层架构图</title>
+  <desc id="desc">展示 Ethos-U85-512 NPU SDK 的两层架构：应用层、Layer 2 可选运行时适配层（Raw、TFLM、ExecuTorch）、Layer 1 必选纯 C11 硬件底座，以及底层驱动依赖与 Cortex-M85 + Ethos-U85-512 硬件平台。</desc>
+
+  <defs>
+    <style>
+      .font-sans { font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", -apple-system, BlinkMacSystemFont, sans-serif; }
+      .font-mono { font-family: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; }
+      .title { font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 12.5px; font-weight: 400; fill: #475569; }
+      .layer-title { font-size: 13.5px; font-weight: 700; }
+      .card-title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .card-target { font-size: 11.5px; font-weight: 600; }
+      .card-item { font-size: 11.5px; fill: #334155; }
+      .sub-title { font-size: 12.5px; font-weight: 700; fill: #064e3b; }
+      .sub-item { font-size: 11px; fill: #334155; }
+      .badge-text { font-size: 10.5px; font-weight: 700; }
+      .arrow-label { font-size: 10.5px; font-weight: 600; fill: #475569; }
+      .pill-text { font-size: 11px; font-weight: 600; fill: #334155; }
+      .hw-title { font-size: 13.5px; font-weight: 700; fill: #f8fafc; }
+      .hw-sub { font-size: 11px; fill: #cbd5e1; }
+    </style>
+
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#059669"/>
+    </marker>
+
+    <filter id="card-shadow" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- Outer Canvas -->
+  <rect x="2" y="2" width="956" height="616" rx="16" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="480" y="38" text-anchor="middle" class="font-sans title">Ethos-U85-512 NPU SDK 分层架构</text>
+  <text x="480" y="58" text-anchor="middle" class="font-sans subtitle">纯 C11 最小化硬件底座（必选） · 外部内存注入内部治理 · 可选多运行时平滑扩展</text>
+
+  <!-- ==================== Top: Application / Firmware Caller ==================== -->
+  <rect x="36" y="76" width="888" height="52" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="56" y="106" class="font-sans layer-title" fill="#1e293b">用户固件 / 应用层</text>
+
+  <!-- Caller responsibility pills -->
+  <rect x="210" y="88" width="212" height="28" rx="14" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="316" y="106" text-anchor="middle" class="font-sans pill-text">外部内存供给 (arena, size)</text>
+
+  <rect x="434" y="88" width="232" height="28" rx="14" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="550" y="106" text-anchor="middle" class="font-sans pill-text">可选板载高速 SRAM (fast_memory)</text>
+
+  <rect x="678" y="88" width="228" height="28" rx="14" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="792" y="106" text-anchor="middle" class="font-sans pill-text">板级时钟/复位 &amp; NVIC ISR 入口</text>
+
+  <!-- Arrows: App -> Layer 2 -->
+  <line x1="190" y1="128" x2="190" y2="152" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <line x1="480" y1="128" x2="480" y2="152" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrow-slate)"/>
+  <line x1="770" y1="128" x2="770" y2="152" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrow-slate)"/>
+
+  <!-- ==================== Layer 2: Optional Runtime Adapters ==================== -->
+  <rect x="36" y="156" width="888" height="178" rx="12" fill="#f0f7ff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="54" y="180" class="font-sans layer-title" fill="#1e3a8a">Layer 2 · 可选运行时适配层（按 CMake 开关启用）</text>
+
+  <!-- Card 1: Raw Runtime (Default ON) -->
+  <g filter="url(#card-shadow)">
+    <rect x="54" y="192" width="272" height="126" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+  </g>
+  <text x="68" y="216" class="font-sans card-title">Raw Runtime</text>
+  <rect x="252" y="201" width="60" height="20" rx="10" fill="#dcfce7" stroke="#86efac"/>
+  <text x="282" y="215" text-anchor="middle" class="font-sans badge-text" fill="#166534">默认 ON</text>
+  <text x="68" y="236" class="font-mono card-target" fill="#2563eb">NpuSdk::RuntimeRaw</text>
+  <line x1="68" y1="245" x2="312" y2="245" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="68" y="264" class="font-sans card-item">• 纯 C11，零外部重型框架依赖</text>
+  <text x="68" y="284" class="font-sans card-item">• 执行 Vela Raw (.npz → npu_model_t)</text>
+  <text x="68" y="304" class="font-sans card-item">• 模型自描述内存 · 适合 FPGA Bring-up</text>
+
+  <!-- Card 2: TFLM Runtime (Optional OFF) -->
+  <g filter="url(#card-shadow)">
+    <rect x="344" y="192" width="272" height="126" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5,3"/>
+  </g>
+  <text x="358" y="216" class="font-sans card-title">TFLM Runtime</text>
+  <rect x="542" y="201" width="60" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="572" y="215" text-anchor="middle" class="font-sans badge-text" fill="#475569">可选 OFF</text>
+  <text x="358" y="236" class="font-mono card-target" fill="#0f766e">NpuSdk::RuntimeTflm</text>
+  <line x1="358" y1="245" x2="602" y2="245" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="358" y="264" class="font-sans card-item">• C++17，加载 Vela .tflite 模型</text>
+  <text x="358" y="284" class="font-sans card-item">• 支持 CPU 回退算子（CMSIS-NN）</text>
+  <text x="358" y="304" class="font-sans card-item">• 外部 Tensor Arena 注入 · 兼容 MLEK</text>
+
+  <!-- Card 3: ExecuTorch Runtime (Optional OFF) -->
+  <g filter="url(#card-shadow)">
+    <rect x="634" y="192" width="272" height="126" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5,3"/>
+  </g>
+  <text x="648" y="216" class="font-sans card-title">ExecuTorch Runtime</text>
+  <rect x="832" y="201" width="60" height="20" rx="10" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="862" y="215" text-anchor="middle" class="font-sans badge-text" fill="#475569">可选 OFF</text>
+  <text x="648" y="236" class="font-mono card-target" fill="#7c3aed">NpuSdk::RuntimePte</text>
+  <line x1="648" y1="245" x2="892" y2="245" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="648" y="264" class="font-sans card-item">• C++17，加载 PyTorch .pte 模型</text>
+  <text x="648" y="284" class="font-sans card-item">• 支持 CPU 回退与 EthosUBackend</text>
+  <text x="648" y="304" class="font-sans card-item">• 外部 Method/Planned Buffer 注入</text>
+
+  <!-- Arrows: Layer 2 -> Layer 1 -->
+  <line x1="190" y1="334" x2="190" y2="362" stroke="#059669" stroke-width="2" marker-end="url(#arrow-teal)"/>
+  <text x="200" y="352" class="font-mono arrow-label">ethosu_invoke_v3</text>
+
+  <line x1="480" y1="334" x2="480" y2="362" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrow-slate)"/>
+  <text x="490" y="352" class="font-mono arrow-label">ethosu_reserve_driver</text>
+
+  <line x1="770" y1="334" x2="770" y2="362" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrow-slate)"/>
+  <text x="780" y="352" class="font-mono arrow-label">ethosu_reserve_driver</text>
+
+  <!-- ==================== Layer 1: Mandatory Core Base ==================== -->
+  <rect x="36" y="366" width="888" height="124" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+  <text x="54" y="390" class="font-sans layer-title" fill="#065f46">Layer 1 · NPU Core 底座（必选，纯 C11，所有运行时共享）</text>
+
+  <rect x="774" y="374" width="132" height="22" rx="11" fill="#065f46"/>
+  <text x="840" y="389" text-anchor="middle" class="font-mono badge-text" fill="#ffffff">NpuSdk::Device</text>
+
+  <!-- 4 Capability Sub-cards (x=54, w=201, gap=16 -> ends at 906) -->
+  <rect x="54" y="402" width="201" height="72" rx="8" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="154.5" y="423" text-anchor="middle" class="font-sans sub-title">设备生命周期与校验</text>
+  <text x="154.5" y="443" text-anchor="middle" class="font-mono sub-item">init / deinit / reset / info</text>
+  <text x="154.5" y="461" text-anchor="middle" class="font-sans sub-item">锁定 U85-512 (macs=512)</text>
+
+  <rect x="271" y="402" width="201" height="72" rx="8" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="371.5" y="423" text-anchor="middle" class="font-sans sub-title">内存治理与高速 SRAM</text>
+  <text x="371.5" y="443" text-anchor="middle" class="font-sans sub-item">板级 fast_memory 统一注册</text>
+  <text x="371.5" y="461" text-anchor="middle" class="font-sans sub-item">32B 对齐 · (ptr, size) 边界校验</text>
+
+  <rect x="488" y="402" width="201" height="72" rx="8" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="588.5" y="423" text-anchor="middle" class="font-sans sub-title">中断与 Cache 维护</text>
+  <text x="588.5" y="443" text-anchor="middle" class="font-mono sub-item">npu_sdk_irq_handler</text>
+  <text x="588.5" y="461" text-anchor="middle" class="font-sans sub-item">默认 CMSIS M85 D-Cache 维护</text>
+
+  <rect x="705" y="402" width="201" height="72" rx="8" fill="#ffffff" stroke="#a7f3d0"/>
+  <text x="805.5" y="423" text-anchor="middle" class="font-sans sub-title">诊断与轻量 PMU</text>
+  <text x="805.5" y="443" text-anchor="middle" class="font-sans sub-item">统一错误码 / status_to_str</text>
+  <text x="805.5" y="461" text-anchor="middle" class="font-sans sub-item">U85 PMU 硬件周期计数</text>
+
+  <!-- Arrows: Layer 1 -> Bottom Foundation & Hardware -->
+  <line x1="253" y1="490" x2="253" y2="511" stroke="#059669" stroke-width="2" marker-end="url(#arrow-teal)"/>
+  <line x1="707" y1="490" x2="707" y2="511" stroke="#059669" stroke-width="2" marker-end="url(#arrow-teal)"/>
+
+  <!-- ==================== Bottom: Dependencies & Target Hardware ==================== -->
+  <!-- Left: Official Dependencies -->
+  <rect x="36" y="514" width="434" height="82" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="52" y="534" class="font-sans" font-size="11.5" font-weight="700" fill="#475569">底层官方依赖（Submodules）</text>
+
+  <rect x="50" y="544" width="196" height="40" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="148" y="561" text-anchor="middle" class="font-mono" font-size="11.5" font-weight="700" fill="#0f172a">ethos-u-core-driver</text>
+  <text x="148" y="576" text-anchor="middle" class="font-mono" font-size="10" fill="#64748b">NpuSdk::Driver · U85-512</text>
+
+  <rect x="260" y="544" width="196" height="40" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="358" y="561" text-anchor="middle" class="font-mono" font-size="11.5" font-weight="700" fill="#0f172a">CMSIS_6</text>
+  <text x="358" y="576" text-anchor="middle" class="font-mono" font-size="10" fill="#64748b">Cortex-M85 SCB / NVIC</text>
+
+  <!-- Right: Target Hardware -->
+  <rect x="490" y="514" width="434" height="82" rx="10" fill="#1e293b" stroke="#0f172a" stroke-width="1.5"/>
+  <text x="707" y="545" text-anchor="middle" class="font-sans hw-title">Cortex-M85 + Arm Ethos-U85-512 (512 MACs/cycle)</text>
+  <text x="707" y="567" text-anchor="middle" class="font-sans hw-sub">APB 寄存器 · NPU IRQ · AXI SRAM / EXT（支持 Shared &amp; Dedicated SRAM）</text>
+  <text x="707" y="584" text-anchor="middle" class="font-mono" font-size="10" fill="#94a3b8">platform/fpga/npu_platform.h</text>
+</svg>

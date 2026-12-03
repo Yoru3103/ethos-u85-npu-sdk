@@ -1,0 +1,25 @@
+{
+  "version": 3,
+  "operator_codes": [{"builtin_code": "ADD", "version": 2}],
+  "subgraphs": [{
+    "name": "int8_add",
+    "tensors": [
+      {"name": "a", "shape": [1, 1, 4, 1], "type": "INT8",
+       "quantization": {"scale": [1.0], "zero_point": [0]}},
+      {"name": "b", "shape": [1, 1, 4, 1], "type": "INT8",
+       "quantization": {"scale": [1.0], "zero_point": [0]}},
+      {"name": "sum", "shape": [1, 1, 4, 1], "type": "INT8",
+       "quantization": {"scale": [1.0], "zero_point": [0]}}
+    ],
+    "inputs": [0, 1],
+    "outputs": [2],
+    "operators": [{
+      "opcode_index": 0,
+      "inputs": [0, 1],
+      "outputs": [2],
+      "builtin_options_type": "AddOptions",
+      "builtin_options": {"fused_activation_function": "NONE"}
+    }]
+  }],
+  "buffers": [{}]
+}
