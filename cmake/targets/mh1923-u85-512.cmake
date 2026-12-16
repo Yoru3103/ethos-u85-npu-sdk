@@ -1,0 +1,13 @@
+# B42 on-chip SRAM profile. No board headers or BSP objects in the archives.
+# Use the application's strong cache hooks and millisecond semaphore port.
+set(NPU_SDK_DEFAULT_CACHE_OPS OFF CACHE BOOL "Use the application's MH1923 cache hooks" FORCE)
+set(ETHOSU_LOG_ENABLE ON CACHE BOOL "Enable driver logging" FORCE)
+set(ETHOSU_LOG_SEVERITY "warning" CACHE STRING "Keil log level" FORCE)
+set(ETHOSU_INFERENCE_TIMEOUT 3000 CACHE STRING "MH1923 semaphore timeout in ms" FORCE)
+
+set(MH1923_DRIVER_DEFINITIONS
+    NPU_QCONFIG=0
+    NPU_REGIONCFG_0=0 NPU_REGIONCFG_1=0 NPU_REGIONCFG_2=0 NPU_REGIONCFG_3=0
+    NPU_REGIONCFG_4=0 NPU_REGIONCFG_5=0 NPU_REGIONCFG_6=0 NPU_REGIONCFG_7=0
+    AXI_LIMIT_SRAM_MAX_OUTSTANDING_READ=64
+    AXI_LIMIT_SRAM_MAX_OUTSTANDING_WRITE=32)

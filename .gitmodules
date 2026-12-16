@@ -4,3 +4,15 @@
 [submodule "dependencies/cmsis-6"]
 	path = dependencies/cmsis-6
 	url = https://github.com/ARM-software/CMSIS_6.git
+[submodule "dependencies/tflite-micro"]
+	path = dependencies/tflite-micro
+	url = https://github.com/tensorflow/tflite-micro.git
+[submodule "dependencies/flatbuffers"]
+	path = dependencies/flatbuffers
+	url = https://github.com/google/flatbuffers.git
+[submodule "dependencies/gemmlowp"]
+	path = dependencies/gemmlowp
+	url = https://github.com/google/gemmlowp.git
+[submodule "dependencies/ruy"]
+	path = dependencies/ruy
+	url = https://github.com/google/ruy.git

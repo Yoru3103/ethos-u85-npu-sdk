@@ -1,0 +1,17 @@
+# Keil MDK, MH1923 NPU_TFLMTest (Arm Compiler for Embedded 6.19).
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR cortex-m85)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+
+set(KEIL_BIN "D:/Program Files/Keil_v5/ARM/ARMCLANG/bin" CACHE PATH "Arm Compiler 6.19 bin directory")
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES KEIL_BIN)
+set(CMAKE_C_COMPILER "${KEIL_BIN}/armclang.exe")
+set(CMAKE_CXX_COMPILER "${KEIL_BIN}/armclang.exe")
+set(CMAKE_AR "${KEIL_BIN}/armar.exe" CACHE FILEPATH "Arm archiver")
+set(CMAKE_LINKER "${KEIL_BIN}/armlink.exe" CACHE FILEPATH "Arm linker")
+set(CMAKE_C_COMPILER_TARGET arm-arm-none-eabi)
+set(CMAKE_CXX_COMPILER_TARGET arm-arm-none-eabi)
+set(_abi "-mcpu=cortex-m85 -mthumb -mfloat-abi=hard -fshort-enums -fshort-wchar -ffunction-sections -O2 -g")
+set(CMAKE_C_FLAGS_INIT "${_abi}")
+set(CMAKE_CXX_FLAGS_INIT "${_abi} -std=c++17 -fno-rtti -fno-exceptions -fno-threadsafe-statics")
+set(NPU_SDK_MH1923 ON)

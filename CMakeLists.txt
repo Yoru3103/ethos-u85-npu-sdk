@@ -1,29 +1,91 @@
 cmake_minimum_required(VERSION 3.21)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Generic")
+    set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+endif()
 project(EthosU85NpuSdk LANGUAGES C)
 
-set(ETHOSU_MULTI_VARIANT OFF CACHE BOOL "Lock Ethos-U driver to single variant" FORCE)
-set(ETHOSU_TARGET_NPU_CONFIG "ethos-u85-512" CACHE STRING "Target Ethos-U NPU configuration" FORCE)
+option(NPU_SDK_BUILD_DRIVER "Build Ethos-U85-512 core driver and device library" ON)
+option(NPU_SDK_BUILD_TESTS "Build host tests with the mock driver" OFF)
+if(NPU_SDK_MH1923)
+    if(NOT CMAKE_C_COMPILER_ID STREQUAL "ARMClang" OR
+       NOT CMAKE_C_COMPILER_VERSION MATCHES "^6[.]19([.]|$)")
+        message(FATAL_ERROR "NPU_TFLMTest requires ArmClang 6.19. Check KEIL_BIN and use a fresh build directory.")
+    endif()
+    include(cmake/targets/mh1923-u85-512.cmake)
+endif()
+option(NPU_SDK_DEFAULT_CACHE_OPS "Build standalone Cortex-M85 CMSIS cache hooks" ON)
 
-# Prefer externally supplied CMSIS_PATH (e.g. from the Cortex-M85 CPU SDK);
-# fall back to the bundled cmsis-6 submodule for standalone builds.
-if(NOT DEFINED CMSIS_PATH OR "${CMSIS_PATH}" STREQUAL "")
-    set(CMSIS_PATH "${CMAKE_CURRENT_LIST_DIR}/dependencies/cmsis-6"
-        CACHE PATH "Path to CMSIS headers (override with CPU SDK CMSIS path when integrating)")
+if(NPU_SDK_BUILD_DRIVER)
+    set(ETHOSU_MULTI_VARIANT OFF CACHE BOOL "Single NPU variant" FORCE)
+    set(ETHOSU_TARGET_NPU_CONFIG "ethos-u85-512" CACHE STRING "NPU target" FORCE)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/dependencies/core-driver/src/ethosu_driver_cop.c")
+        message(FATAL_ERROR "Initialize the pinned dependencies/core-driver submodule (fe89c4a).")
+    endif()
+    if(NPU_SDK_MH1923)
+        enable_language(CXX)
+    endif()
+    add_subdirectory(dependencies/core-driver EXCLUDE_FROM_ALL)
+    add_library(NpuSdk::Driver ALIAS ethosu_core_driver)
+    add_library(npu_sdk STATIC src/npu_sdk.c)
+    add_library(NpuSdk::Device ALIAS npu_sdk)
+    set_target_properties(npu_sdk PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+    target_include_directories(npu_sdk PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_link_libraries(npu_sdk PUBLIC NpuSdk::Driver)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(npu_sdk PRIVATE -Wall -Wextra -Werror)
+    endif()
+
+    if(NPU_SDK_MH1923)
+        target_compile_definitions(ethosu_core_driver PRIVATE ${MH1923_DRIVER_DEFINITIONS})
+        set_target_properties(npu_sdk ethosu_core_driver PROPERTIES PREFIX "" SUFFIX ".lib")
+    endif()
+
+    if(NPU_SDK_DEFAULT_CACHE_OPS)
+        set(CMSIS_PATH "${CMAKE_CURRENT_SOURCE_DIR}/dependencies/cmsis-6" CACHE PATH "CMSIS root")
+        set(cmsis_core_include "${CMSIS_PATH}/CMSIS/Core/Include")
+        if(NOT EXISTS "${cmsis_core_include}/core_cm85.h")
+            message(FATAL_ERROR "Initialize dependencies/cmsis-6 or set CMSIS_PATH.")
+        endif()
+        add_library(npu_sdk_cache_m85 OBJECT src/npu_cache_m85.c)
+        set_target_properties(npu_sdk_cache_m85 PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+        if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(npu_sdk_cache_m85 PRIVATE -Wall -Wextra -Werror)
+        endif()
+        target_include_directories(npu_sdk_cache_m85 PRIVATE "${cmsis_core_include}")
+        target_link_libraries(npu_sdk_cache_m85 PRIVATE NpuSdk::Driver)
+        # Include the object directly so weak hooks cannot win archive selection.
+        target_sources(npu_sdk PRIVATE $<TARGET_OBJECTS:npu_sdk_cache_m85>)
+        target_link_libraries(npu_sdk INTERFACE $<TARGET_OBJECTS:npu_sdk_cache_m85>)
+    endif()
+
+    if(NPU_SDK_MH1923)
+        option(NPU_SDK_BUILD_TFLM "Build the Keil TFLM kernel and interpreter archive" ON)
+        if(NPU_SDK_BUILD_TFLM)
+            include(cmake/tflm.cmake)
+        endif()
+        install(FILES dependencies/core-driver/src/ethosu_interface_u85.h DESTINATION include)
+        install(FILES platform/mh1923/mh1923_npu.h platform/mh1923/mh1923_npu.c DESTINATION port/mh1923)
+    endif()
+
+    install(TARGETS npu_sdk ethosu_core_driver ARCHIVE DESTINATION lib)
+    install(FILES include/npu_sdk.h DESTINATION include)
+    install(DIRECTORY dependencies/core-driver/include/ DESTINATION include FILES_MATCHING PATTERN "*.h")
+    install(FILES dependencies/core-driver/LICENSE.txt DESTINATION licenses RENAME core-driver.txt)
 endif()
 
-if(NOT EXISTS "${CMSIS_PATH}/CMSIS/Core/Include/cmsis_compiler.h")
-    message(FATAL_ERROR
-        "CMSIS Core headers not found at '${CMSIS_PATH}/CMSIS/Core/Include'. "
-        "Pass -DCMSIS_PATH=<cpu-sdk-cmsis-path> or run: git submodule update --init dependencies/cmsis-6")
+if(NPU_SDK_BUILD_TESTS)
+    include(CTest)
+    enable_testing()
+    add_executable(test_npu_sdk_device
+        src/npu_sdk.c
+        tests/unit/mock_ethosu_driver.c
+        tests/unit/test_npu_sdk_device.c)
+    set_target_properties(test_npu_sdk_device PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+    target_include_directories(test_npu_sdk_device PRIVATE include dependencies/core-driver/include)
+    target_compile_definitions(test_npu_sdk_device PRIVATE ETHOSU85)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(test_npu_sdk_device PRIVATE -Wall -Wextra -Werror)
+    endif()
+    add_test(NAME npu_sdk_device_unit COMMAND test_npu_sdk_device)
 endif()
-
-add_subdirectory(dependencies/core-driver)
-
-add_library(NpuSdk::Driver ALIAS ethosu_core_driver)
-
-add_library(npu_sdk STATIC src/npu_sdk.c)
-target_compile_features(npu_sdk PRIVATE c_std_11)
-target_include_directories(npu_sdk PUBLIC "${CMAKE_CURRENT_LIST_DIR}/include")
-target_link_libraries(npu_sdk PUBLIC NpuSdk::Driver)
-
-add_library(NpuSdk::Device ALIAS npu_sdk)
