@@ -9,8 +9,8 @@
 | 层 | 职责 | 当前状态 |
 |---|---|---|
 | Keil Application | Camera、Resize、Quantize、Decode、NMS、测试向量及业务流程 | 保留在 MH1923-dev |
-| [mc_runtime.h](include/mc_runtime.h) | 面向应用的 C 接口，隐藏框架类型 | 接口草案，尚无 `mc_rt_*` 实现，不安装为可用 API |
-| TFLM | Interpreter、Allocator、Ethos-U Kernel | 已构建 `mc_tflm.lib`，模型加载与运行封装待实现 |
+| [mc_runtime.h](include/mc_runtime.h) | 面向应用的 C 接口，隐藏框架类型 | 已安装，当前仅实现 `mc_rt_init()` |
+| TFLM | Interpreter、Allocator、Ethos-U Kernel | `mc_tflm.lib` 提供框架，`mc_runtime_tflm.lib` 封装模型初始化 |
 | ExecuTorch | PTE、Method、Arena | 规划 |
 | Vela RAW | COP、BASEP、输入输出描述 | 规划，已有驱动 COP 解析能力 |
 | [设备管理](include/npu_sdk.h) | 注册驱动、检查 512 MAC、Reset、IRQ 转发、PMU | `npu_sdk.lib` |
@@ -31,7 +31,7 @@ git submodule update --init
 git submodule status
 ```
 
-构建三个静态库只需本仓库、以下子模块和 Windows 编译工具，无需 MH1923-dev、设备头文件或应用启动代码。第 4 节的可选固件验证才需要本地 Keil 应用工程。参考端口随包交付源码，由应用编译。
+构建四个静态库只需本仓库、以下子模块和 Windows 编译工具，无需 MH1923-dev、设备头文件或应用启动代码。第 4 节的可选固件验证才需要本地 Keil 应用工程。参考端口随包交付源码，由应用编译。
 
 | 依赖 | Git 提交 |
 |---|---|
@@ -79,8 +79,8 @@ armar -t "$pkg/lib/mc_tflm.lib"
 
 ```text
 install/
-├── include/       npu_sdk.h、Core Driver 头文件及 ethosu_interface_u85.h
-├── lib/           npu_sdk.lib、ethosu_core_driver.lib、mc_tflm.lib
+├── include/       mc_runtime.h、npu_sdk.h、Core Driver 头文件及 ethosu_interface_u85.h
+├── lib/           npu_sdk.lib、ethosu_core_driver.lib、mc_tflm.lib、mc_runtime_tflm.lib
 ├── port/mh1923/   mh1923_npu.c、mh1923_npu.h
 └── licenses/      各第三方库许可
 ```
@@ -99,7 +99,7 @@ ninja -C $b -t deps | Select-String -Pattern $board
 
 ### 在临时目录验证
 
-先在 MH1923-dev 中构建一次当前只做布局检查的 `NPU_TFLMTest`，保留 `Build/NPU_TFLMTest/Objects`。在第 3 节的 PowerShell 会话中执行以下命令。脚本复制到本地执行，避免把 WSL 网络路径作为脚本入口。
+先按下方 µVision 配置构建一次 MH1923-dev 的 `NPU_TFLMTest`，保留 `Build/NPU_TFLMTest/Objects`。在第 3 节的 PowerShell 会话中执行以下命令。脚本复制到本地执行，避免把 WSL 网络路径作为脚本入口。
 
 ```powershell
 $dev = 'D:/work/MH1923-dev'
@@ -107,22 +107,22 @@ Copy-Item -LiteralPath "$sdk/tests/keil/check-link.ps1" -Destination "$b/check-l
 & "$b/check-link.ps1" -SdkRoot $sdk -DevRoot $dev -Package $pkg -KeilBin $bin
 ```
 
-[检查脚本](tests/keil/check-link.ps1) 只复用 Keil 的布局版 main、启动文件和 BSP 对象。它重新编译参考端口和 [链接检查入口](tests/keil/link_check.cpp)，使用三个安装库和原始 `Config/tflm.sct` 生成临时 AXF 及 Map。检查以下项目。
+[检查脚本](tests/keil/check-link.ps1) 复用 Keil 的应用入口、Tiny CNN 模型、启动文件和 BSP 对象。它重新编译参考端口和 [链接检查入口](tests/keil/link_check.cpp)，使用四个安装库和原始 `Config/tflm.sct` 生成临时 AXF 及 Map。检查以下项目。
 
 - 向量表位于 `0x24080000`，Tiny CNN Arena 从 `0x240C0000` 开始，容量 32 KiB。
 - `NPU_IRQHandler` 来自参考端口，SysTick 和等待函数来自 `npu_semaphore.o`，Cache 函数来自 `npu_cache.o`。
-- 实际链接了 `Register_ETHOSU`、`AllocateTensors`、`Invoke`、设备初始化与 `ethosu_invoke_v3`。
+- 实际链接了 `mc_rt_init`、`Register_ETHOSU`、`AllocateTensors`、`Invoke`、设备初始化与 `ethosu_invoke_v3`。
 
 链接检查入口不会被调用。此 AXF 仅用于静态检查，不能据此判定硬件、模型初始化或推理成功。更换 main 或内存布局后按实际工程调整检查条件。
 
-### 在 µVision 中切换
+### 在 µVision 中构建
 
-只操作 `NPU_ModuleTest.uvprojx` 的 `NPU_TFLMTest`。保留原工程作为对照，避免改变 Basic 和 Model 两个目标。
+在 MH1923-dev 根目录运行 `.\Scripts\Build-NpuRuntime.ps1`，它会构建 SDK、额外导出 `install/obj/mc_runtime_tflm.o` 并将应用包部署到 `Libraries/MC_Runtime/`。也可以直接将预编译包放在该目录。打开 `NPU_ModuleTest.uvprojx`，选择 `NPU_TFLMTest`，核对以下配置。
 
 1. 保留 `tflm_main.cpp`、启动文件、UART 重定向、`Config/tflm.sct`、`Port/npu_hw.c`、`Port/npu_semaphore.c` 和 `Port/npu_cache.c`。SysTick 必须能由裸机信号量独占。
-2. 对当前 Target 关闭 `EthosU_Core` 和 8 个 `TFLM_*` 第三方源码 Group 的 Include in Target Build。保留模型数据文件。不要同时编译 `npu_driver_backend.c` 或其他 NPU IRQ 实现。
-3. 加入安装目录中三个 `.lib` 和 `port/mh1923/mh1923_npu.c`。将安装包的 `include`、`port/mh1923` 放在 Include Paths 前面，避免使用另一份驱动头。保留 `-include global-config.h`、`TEST_TFLM`、`ETHOSU85` 及原工程的架构宏。
-4. 当前手写 TFLM 适配层仍需要 C++17、`TF_LITE_STATIC_MEMORY`、`FLATBUFFERS_LOCALE_INDEPENDENT=0` 和同版本四个头文件目录。可使用 SDK 下的 `dependencies/tflite-micro`、`dependencies/flatbuffers/include`、`dependencies/gemmlowp`、`dependencies/ruy`，也可保留已核对版本的 Keil 原路径。待 Runtime 封装完成后再从应用移除这些依赖。
+2. 当前 Target 关闭 `EthosU_Core`，移除 `TFLM_*` 第三方源码组，编译 `TestData/TinyCNN/tiny_model_data.cc`。不要同时编译 `npu_driver_backend.c` 或其他 NPU IRQ 实现。
+3. 加入安装目录中四个 `.lib` 和 `port/mh1923/mh1923_npu.c`。将安装包的 `include`、`port/mh1923` 放在 Include Paths 前面，避免使用另一份驱动头。保留 `-include global-config.h`、`TEST_TFLM`、`ETHOSU85` 及原工程的架构宏。
+4. 应用入口使用 C++17，通过 `mc_runtime.h` 加载模型，无需 TFLM 的头文件目录和编译宏。`mc_runtime_tflm.lib` 已包含 `mc_runtime_tflm.o`，无需再次加入该对象。
 5. Rebuild All，检查 Map 中的中断、信号量及 Cache 符号。首次上板前复核当前 BIT、寄存器地址和 SRAM 布局。不要同时链接两套 startup 或 Core Driver。
 
 参考端口读取 ModuleTest 的 `TEST_NPU_BASE`（当前 B42 工程为 `0x59000000`）和设备头的 `NPU_IRQn`（IRQ0，异常号 16）。`platform/fpga/npu_platform.h` 属于早期其他平台原型，MH1923 不使用其中的地址和 IRQ。板级初始化完成后调用 `mh1923_npu_init(NULL, 0)`，检查返回值。没有在途任务且模型释放后再调用 `mh1923_npu_deinit()`。

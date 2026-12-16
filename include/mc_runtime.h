@@ -42,7 +42,7 @@ typedef struct {
 
 /* Caller owns the model and arena until deinit. The device owns the separate
  * fast-memory registration. Initialize *out to NULL. */
-mc_rt_status mc_rt_init(const mc_rt_config *config, mc_rt_context **out);
+mc_rt_status mc_rt_init(const mc_rt_config *cfg, mc_rt_context **out);
 /* Borrowed views. Write input before run, read output only after a successful
  * run. Do not free a view or retain it across another run or deinit. */
 mc_rt_status mc_rt_get_input(mc_rt_context *ctx, uint32_t index, mc_rt_tensor *input);

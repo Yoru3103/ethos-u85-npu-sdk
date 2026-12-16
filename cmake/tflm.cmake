@@ -51,3 +51,35 @@ install(TARGETS mc_tflm ARCHIVE DESTINATION lib)
 foreach(dep tflite-micro flatbuffers gemmlowp ruy)
     install(FILES "dependencies/${dep}/LICENSE" DESTINATION licenses RENAME "${dep}.txt")
 endforeach()
+
+# MC Runtime TFLM backend
+add_library(mc_runtime_tflm STATIC
+    src/runtime/tflm/mc_runtime_tflm.cpp
+)
+add_library(NpuSdk::RuntimeTflm ALIAS mc_runtime_tflm)
+
+set_target_properties(mc_runtime_tflm PROPERTIES
+    PREFIX ""
+    SUFFIX ".lib"
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED YES
+    CXX_EXTENSIONS NO
+)
+
+target_include_directories(mc_runtime_tflm
+    PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/include"
+)
+
+target_link_libraries(mc_runtime_tflm
+    PRIVATE
+        NpuSdk::Tflm
+)
+
+install(TARGETS mc_runtime_tflm
+    ARCHIVE DESTINATION lib
+)
+
+install(FILES include/mc_runtime.h
+    DESTINATION include
+)

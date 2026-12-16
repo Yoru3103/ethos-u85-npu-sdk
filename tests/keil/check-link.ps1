@@ -28,12 +28,12 @@ $cpp = @("-std=c++17", "-fno-rtti", "-fno-exceptions", "-fno-threadsafe-statics"
 if ($LASTEXITCODE) { throw "TFLM compile failed" }
 
 # Only use the existing Keil application and BSP, excluding driver and TFLM objects.
-$objects = @("tflm_main","npu_cache","npu_semaphore","npu_hw","retargetio","serialport",
+$objects = @("tflm_main","tiny_model_data","npu_cache","npu_semaphore","npu_hw","retargetio","serialport",
     "startup_mh1923","system_mh1923","mhscpu_gpio","mhscpu_sysctrl","mhscpu_uart","peripheral") |
     ForEach-Object { "$obj/$_.o" }
 & "$KeilBin/armlink.exe" --cpu=Cortex-M85 --fpu=FPv5_D16 --strict --scatter "$mod/Config/tflm.sct" `
     --map --symbols --list "$out/check.map" --keep="link_check.o(*)" -o "$out/check.axf" `
-    @objects "$out/mh1923_npu.o" "$out/link_check.o" "$Package/lib/mc_tflm.lib" `
+    @objects "$out/mh1923_npu.o" "$out/link_check.o" "$Package/lib/mc_runtime_tflm.lib" "$Package/lib/mc_tflm.lib" `
     "$Package/lib/npu_sdk.lib" "$Package/lib/ethosu_core_driver.lib"
 if ($LASTEXITCODE) { throw "armlink failed" }
 $map = Get-Content "$out/check.map" -Raw
@@ -44,6 +44,7 @@ $expected = @{
     "ethosu_flush_dcache" = "npu_cache.o"
     "ethosu_invalidate_dcache" = "npu_cache.o"
     "ethosu_invoke_v3" = "ethosu_driver.o"
+    "mc_rt_init" = "mc_runtime_tflm.o"
     "npu_sdk_init" = "npu_sdk.o"
     "tflite::Register_ETHOSU()" = "ethosu.o"
     "tflite::MicroInterpreter::AllocateTensors()" = "micro_interpreter.o"
